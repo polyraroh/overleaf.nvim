@@ -6,7 +6,8 @@ const auth = require('./auth');
 const SocketManager = require('./socket');
 const { getOverleafCookie, listProfiles } = require('./chrome-cookie');
 const firefoxCookie = require('./firefox-cookie');
-const { cookieForUrl, validateRequestUrl } = require('./security');
+const { validateRequestUrl } = require('./security');
+const { downloadToFile } = require('./download');
 
 // Redirect console.log to stderr (stdout is the RPC channel)
 const origLog = console.log;
@@ -33,18 +34,6 @@ function sendError(id, code, message) {
 
 function sendEvent(event, data) {
   send({ event, data });
-}
-
-function getDownloadResponse(url, cookie) {
-  const parsed = validateRequestUrl(url);
-  const requestCookie = cookieForUrl(parsed, cookie);
-  const httpModule = parsed.protocol === 'http:' ? require('http') : require('https');
-  return new Promise((resolve, reject) => {
-    const request = httpModule.get(parsed, {
-      headers: requestCookie ? { Cookie: requestCookie } : {},
-    }, resolve);
-    request.on('error', reject);
-  });
 }
 
 const handlers = {
@@ -151,20 +140,13 @@ const handlers = {
       throw { code: 'MISSING_PARAM', message: 'cookie and url are required' };
     }
 
-    const dir = outputDir || require('os').tmpdir();
-    const fs = require('fs');
-    fs.mkdirSync(dir, { recursive: true });
-    const tmpPath = require('path').join(dir, 'overleaf_' + (fileName || 'download'));
-
-    const response = await getDownloadResponse(url, cookie);
-    await new Promise((resolve, reject) => {
-      const ws = fs.createWriteStream(tmpPath);
-      response.pipe(ws);
-      ws.on('finish', () => { ws.close(); resolve(); });
-      ws.on('error', reject);
+    const savedPath = await downloadToFile({
+      url,
+      cookie,
+      fileName: fileName || 'download',
+      outputDir,
     });
-
-    return { path: tmpPath };
+    return { path: savedPath };
   },
 
   async downloadFile(params) {
@@ -174,24 +156,13 @@ const handlers = {
     }
 
     const url = `${BASE_URL}/project/${projectId}/file/${fileId}`;
-    const dir = outputDir || require('os').tmpdir();
-
-    // Download binary file
-    const fs = require('fs');
-    fs.mkdirSync(dir, { recursive: true });
-    const tmpPath = require('path').join(dir, 'overleaf_' + (fileName || fileId));
-    let response = await getDownloadResponse(url, cookie);
-    if (response.statusCode === 302 && response.headers.location) {
-      response.resume();
-      response = await getDownloadResponse(new URL(response.headers.location, url), cookie);
-    }
-    await new Promise((resolve, reject) => {
-      response.pipe(fs.createWriteStream(tmpPath))
-        .on('finish', resolve)
-        .on('error', reject);
+    const savedPath = await downloadToFile({
+      url,
+      cookie,
+      fileName: fileName || fileId,
+      outputDir,
     });
-
-    return { path: tmpPath };
+    return { path: savedPath };
   },
 
   async createDoc(params) {

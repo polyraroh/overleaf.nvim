@@ -17,6 +17,7 @@ test-node:
 	cd tests/node && npm ci --silent 2>/dev/null
 	node --test tests/node/security.test.js
 	node --test tests/node/firefox-cookie.test.js
+	node --test tests/node/download.test.js
 	node tests/node/integration.test.js
 
 lint:

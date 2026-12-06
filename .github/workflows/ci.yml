@@ -39,7 +39,7 @@ jobs:
         run: cd tests/node && npm ci
 
       - name: Run unit tests
-        run: node --test tests/node/security.test.js tests/node/firefox-cookie.test.js
+        run: node --test tests/node/security.test.js tests/node/firefox-cookie.test.js tests/node/download.test.js
 
       - name: Run integration tests
         run: node tests/node/integration.test.js

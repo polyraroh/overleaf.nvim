@@ -1041,9 +1041,10 @@ function M._open_pdf(output_files)
     outputDir = config.get().pdf_dir,
   }, function(err, result)
     if err then
-      config.log('debug', 'PDF download failed: %s', err.message)
+      config.log('error', 'PDF download failed: %s', err.message)
       return
     end
+    config.log('info', 'PDF saved to %s', result.path)
     vim.schedule(function() open_file(result.path) end)
   end)
 end

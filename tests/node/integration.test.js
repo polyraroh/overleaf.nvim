@@ -224,6 +224,45 @@ async function runTests() {
     }
   });
 
+  await test('downloadUrl follows PDF redirects without forwarding the cookie', async () => {
+    const http = require('http');
+    const fs = require('fs');
+    const os = require('os');
+    let primaryCookie;
+    let redirectedCookie = 'not-requested';
+    const pdfBytes = '%PDF-1.7\nmock pdf bytes\n%%EOF';
+    const external = http.createServer((req, res) => {
+      redirectedCookie = req.headers.cookie;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.end(pdfBytes);
+    });
+    await new Promise(resolve => external.listen(0, '127.0.0.1', resolve));
+    const primary = http.createServer((req, res) => {
+      primaryCookie = req.headers.cookie;
+      res.writeHead(302, { Location: `http://127.0.0.1:${external.address().port}/compiled.pdf` });
+      res.end();
+    });
+    await new Promise(resolve => primary.listen(0, '127.0.0.1', resolve));
+    const client = new BridgeClient(primary.address().port);
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'overleaf-pdf-redirect-'));
+    try {
+      await client.start();
+      const result = await client.request('downloadUrl', {
+        cookie: 'private-test-cookie',
+        url: `http://127.0.0.1:${primary.address().port}/compiled.pdf`,
+        fileName: 'project.pdf',
+        outputDir,
+      });
+      assertEqual(primaryCookie, 'private-test-cookie', 'configured origin receives the cookie');
+      assertEqual(redirectedCookie, undefined, 'redirect origin does not receive the cookie');
+      assertEqual(fs.readFileSync(result.path, 'utf8'), pdfBytes, 'redirected PDF bytes are saved');
+    } finally {
+      client.stop();
+      fs.rmSync(outputDir, { recursive: true, force: true });
+      await Promise.all([primary, external].map(server => new Promise(resolve => server.close(resolve))));
+    }
+  });
+
   await test('connect to mock server', async () => {
     // The connect handler needs a cookie, but our mock doesn't validate
     // We need to bypass the auth.updateCookies call — use a special flag
