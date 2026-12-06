@@ -13,7 +13,10 @@ test-lua: $(PLENARY_DIR)
 		-c "PlenaryBustedDirectory tests/ { minimal_init = 'tests/minimal_init.lua', sequential = true }"
 
 test-node:
-	cd tests/node && npm install --silent 2>/dev/null
+	cd node && npm ci --silent 2>/dev/null
+	cd tests/node && npm ci --silent 2>/dev/null
+	node --test tests/node/security.test.js
+	node --test tests/node/firefox-cookie.test.js
 	node tests/node/integration.test.js
 
 lint:

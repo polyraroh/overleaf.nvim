@@ -3,12 +3,13 @@
 const https = require('https');
 const http = require('http');
 const cheerio = require('cheerio');
+const { validateRequestUrl } = require('./security');
 
 const BASE_URL = process.env.OVERLEAF_URL || 'https://www.overleaf.com';
 
 function httpGet(url, cookie) {
   return new Promise((resolve, reject) => {
-    const parsed = new URL(url);
+    const parsed = validateRequestUrl(url, cookie);
     const httpModule = parsed.protocol === 'http:' ? http : https;
     const options = {
       hostname: parsed.hostname,
@@ -124,7 +125,7 @@ async function updateCookies(cookie) {
 
 function httpPost(url, cookie, csrfToken, body) {
   return new Promise((resolve, reject) => {
-    const parsed = new URL(url);
+    const parsed = validateRequestUrl(url, cookie);
     const httpModule = parsed.protocol === 'http:' ? http : https;
     const data = JSON.stringify(body);
     const options = {
@@ -161,7 +162,7 @@ function httpPost(url, cookie, csrfToken, body) {
 
 function httpDelete(url, cookie, csrfToken) {
   return new Promise((resolve, reject) => {
-    const parsed = new URL(url);
+    const parsed = validateRequestUrl(url, cookie);
     const httpModule = parsed.protocol === 'http:' ? http : https;
     const options = {
       hostname: parsed.hostname,
@@ -196,7 +197,7 @@ function httpPostMultipart(url, cookie, csrfToken, filePath, fileName) {
   return new Promise((resolve, reject) => {
     const fs = require('fs');
     const path = require('path');
-    const parsed = new URL(url);
+    const parsed = validateRequestUrl(url, cookie);
     const httpModule = parsed.protocol === 'http:' ? http : https;
     const boundary = '----OverleafNeovim' + Date.now().toString(36);
     fileName = fileName || path.basename(filePath);

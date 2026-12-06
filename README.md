@@ -38,7 +38,7 @@ Edit your Overleaf projects directly in Neovim with full real-time collaboration
   config = function()
     require('overleaf').setup()
   end,
-  build = 'cd node && npm install',
+  build = 'cd node && npm ci',
 }
 ```
 
@@ -52,7 +52,7 @@ If Node.js is not on your default PATH (e.g., installed via Homebrew on macOS):
       node_path = '/opt/homebrew/bin/node',
     })
   end,
-  build = 'cd node && npm install',
+  build = 'cd node && npm ci',
 }
 ```
 
@@ -60,14 +60,14 @@ If Node.js is not on your default PATH (e.g., installed via Homebrew on macOS):
 
 ```sh
 git clone https://github.com/richwomanbtc/overleaf.nvim ~/.local/share/nvim/lazy/overleaf.nvim
-cd ~/.local/share/nvim/lazy/overleaf.nvim/node && npm install
+cd ~/.local/share/nvim/lazy/overleaf.nvim/node && npm ci
 ```
 
 ## Authentication
 
-### Option 1: Chrome (automatic)
+### Option 1: Browser profile (automatic)
 
-Just log in to [overleaf.com](https://www.overleaf.com) in Chrome. The plugin extracts the session cookie automatically. If you have multiple Chrome profiles, you'll be prompted to select one.
+Log in to [overleaf.com](https://www.overleaf.com) in Firefox on Linux or Chrome on macOS, then connect from Neovim. The plugin reads the session cookie from the browser profile. If multiple profiles are available, you'll be prompted to select one. Firefox cookie extraction requires the `sqlite3` command-line tool.
 
 ### Option 2: Manual cookie
 
@@ -76,6 +76,8 @@ Create a `.env` file in your working directory:
 ```
 OVERLEAF_COOKIE=your_overleaf_session2_cookie_here
 ```
+
+Restrict the file to your user with `chmod 600 .env`.
 
 Or pass it directly in setup:
 
@@ -158,6 +160,9 @@ require('overleaf').setup({
   -- Path to Node.js binary (default: 'node')
   node_path = 'node',
 
+  -- Allow non-loopback HTTP only for trusted self-hosted servers (default: false)
+  allow_insecure_http = false,
+
   -- Log level: 'debug', 'info', 'warn', 'error' (default: 'info')
   log_level = 'info',
 
@@ -169,6 +174,10 @@ require('overleaf').setup({
   keys = true,
 })
 ```
+
+HTTPS is required for remote servers. Loopback HTTP is allowed for local testing;
+enable `allow_insecure_http` only when a trusted self-hosted server cannot use
+TLS, because HTTP exposes the session cookie to the network.
 
 ## Workflow
 

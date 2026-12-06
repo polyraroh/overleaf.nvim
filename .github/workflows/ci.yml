@@ -33,10 +33,13 @@ jobs:
           node-version: '20'
 
       - name: Install bridge dependencies
-        run: cd node && npm install
+        run: cd node && npm ci
 
       - name: Install test dependencies
-        run: cd tests/node && npm install
+        run: cd tests/node && npm ci
+
+      - name: Run unit tests
+        run: node --test tests/node/security.test.js tests/node/firefox-cookie.test.js
 
       - name: Run integration tests
         run: node tests/node/integration.test.js

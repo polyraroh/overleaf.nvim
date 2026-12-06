@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { validateRequestUrl, validateSocketUrl } = require('./security');
 
 // Monkey-patch socket.io-client v0.9 to support extraHeaders in Node.js.
 // The stock v0.9 client does not send Cookie/Origin headers in its
@@ -24,7 +25,7 @@ const crypto = require('crypto');
     ].join('/');
     const queryStr = options.query || '';
     const fullUrl = queryStr ? handshakeUrl + '&' + queryStr : handshakeUrl;
-    const parsed = new (require('url').URL)(fullUrl);
+    const parsed = validateRequestUrl(fullUrl, extraHeaders.Cookie);
 
     const httpModule = parsed.protocol === 'http:' ? require('http') : require('https');
     const req = httpModule.request({
@@ -58,7 +59,10 @@ const crypto = require('crypto');
     if (this.socket.options.extraHeaders) {
       wsOpts.headers = this.socket.options.extraHeaders;
     }
-    this.websocket = new WS(this.prepareUrl() + query, wsOpts);
+    const websocketUrl = this.prepareUrl() + query;
+    validateSocketUrl(websocketUrl, this.socket.options.extraHeaders?.Cookie);
+    wsOpts.followRedirects = false;
+    this.websocket = new WS(websocketUrl, wsOpts);
 
     const self = this;
     this.websocket.onopen = function () { self.onOpen(); self.socket.setBuffer(false); };
@@ -81,16 +85,17 @@ class SocketManager {
   connect() {
     return new Promise((resolve, reject) => {
       const io = require('socket.io-client');
-      const url = process.env.OVERLEAF_URL || 'https://www.overleaf.com';
+      const base = validateRequestUrl(process.env.OVERLEAF_URL || 'https://www.overleaf.com', this.cookie);
+      const url = base.toString().replace(/\/+$/, '');
 
       // Connect with v2 scheme (projectId in query) - used by overleaf.com
-      const queryUrl = `${url}?projectId=${this.projectId}&t=${Date.now()}`;
+      const queryUrl = `${url}?projectId=${encodeURIComponent(this.projectId)}&t=${Date.now()}`;
       this.socket = io.connect(queryUrl, {
         reconnect: false,
         'force new connection': true,
         extraHeaders: {
           'Cookie': this.cookie,
-          'Origin': url,
+          'Origin': base.origin,
         },
       });
 

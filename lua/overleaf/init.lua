@@ -94,41 +94,50 @@ function M.connect()
 end
 
 function M._get_cookie(callback)
-  -- Chrome first, then config/env as fallback
-  config.log('info', 'Checking Chrome profiles...')
-  bridge.request('listChromeProfiles', {}, function(err, result)
+  -- Browser profile first, then config/env as fallback
+  config.log('info', 'Checking browser profiles...')
+  bridge.request('listBrowserProfiles', {}, function(err, result)
     if err or not result or not result.profiles or #result.profiles == 0 then
-      config.log('debug', 'Chrome profiles not available: %s', err and err.message or 'none found')
+      config.log('debug', 'Browser profiles not available: %s', err and err.message or 'none found')
       M._get_cookie_fallback(callback)
       return
     end
 
     local profiles = result.profiles
 
-    local function extract_from_profile(profile_dir)
-      config.log('info', 'Extracting cookie from Chrome (%s)...', profile_dir)
-      bridge.request('getCookie', { profile = profile_dir }, function(cookie_err, cookie_result)
-        if not cookie_err and cookie_result and cookie_result.cookie then
-          config.log('info', 'Cookie extracted from Chrome')
-          config.get().cookie = cookie_result.cookie
-          callback(cookie_result.cookie)
-          return
+    local function extract_from_profile(profile)
+      config.log('info', 'Extracting cookie from %s (%s)...', profile.browser, profile.name)
+      bridge.request(
+        'getCookie',
+        { profile = profile.dir, browser = profile.browser },
+        function(cookie_err, cookie_result)
+          if not cookie_err and cookie_result and cookie_result.cookie then
+            config.log('info', 'Cookie extracted from %s', profile.browser)
+            config.get().cookie = cookie_result.cookie
+            callback(cookie_result.cookie)
+            return
+          end
+          config.log(
+            'debug',
+            '%s extraction failed: %s',
+            profile.browser,
+            cookie_err and cookie_err.message or 'unknown'
+          )
+          M._get_cookie_fallback(callback)
         end
-        config.log('debug', 'Chrome extraction failed: %s', cookie_err and cookie_err.message or 'unknown')
-        M._get_cookie_fallback(callback)
-      end)
+      )
     end
 
     if #profiles == 1 then
-      extract_from_profile(profiles[1].dir)
+      extract_from_profile(profiles[1])
     else
       vim.schedule(function()
         vim.ui.select(profiles, {
-          prompt = 'Select Chrome Profile:',
-          format_item = function(item) return item.name .. ' (' .. item.dir .. ')' end,
+          prompt = 'Select browser profile:',
+          format_item = function(item) return item.browser .. ': ' .. item.name end,
         }, function(choice)
           if choice then
-            extract_from_profile(choice.dir)
+            extract_from_profile(choice)
           else
             M._get_cookie_fallback(callback)
           end
@@ -144,7 +153,7 @@ function M._get_cookie_fallback(callback)
     callback(cookie)
     return
   end
-  config.log('error', 'No cookie found. Log in to overleaf.com in Chrome, or set OVERLEAF_COOKIE in .env')
+  config.log('error', 'No cookie found. Log in to Overleaf in Firefox or Chrome, or set OVERLEAF_COOKIE in .env')
   callback(nil)
 end
 

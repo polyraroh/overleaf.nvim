@@ -5,7 +5,7 @@
   "description": "Node.js bridge for overleaf-neovim plugin",
   "main": "bridge.js",
   "dependencies": {
-    "cheerio": "^1.0.0",
-    "socket.io-client": "github:overleaf/socket.io-client#0.9.17-overleaf-5"
+    "cheerio": "1.0.0",
+    "socket.io-client": "github:overleaf/socket.io-client#805a73d2a2e2408982597d5986a401088b7aa588"
   }
 }

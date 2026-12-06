@@ -5,6 +5,8 @@ const readline = require('readline');
 const auth = require('./auth');
 const SocketManager = require('./socket');
 const { getOverleafCookie, listProfiles } = require('./chrome-cookie');
+const firefoxCookie = require('./firefox-cookie');
+const { cookieForUrl, validateRequestUrl } = require('./security');
 
 // Redirect console.log to stderr (stdout is the RPC channel)
 const origLog = console.log;
@@ -33,18 +35,34 @@ function sendEvent(event, data) {
   send({ event, data });
 }
 
+function getDownloadResponse(url, cookie) {
+  const parsed = validateRequestUrl(url);
+  const requestCookie = cookieForUrl(parsed, cookie);
+  const httpModule = parsed.protocol === 'http:' ? require('http') : require('https');
+  return new Promise((resolve, reject) => {
+    const request = httpModule.get(parsed, {
+      headers: requestCookie ? { Cookie: requestCookie } : {},
+    }, resolve);
+    request.on('error', reject);
+  });
+}
+
 const handlers = {
   async ping(params) {
     return { status: 'ok' };
   },
 
-  async listChromeProfiles(params) {
-    const profiles = listProfiles();
+  async listBrowserProfiles(params) {
+    const profiles = [];
+    if (process.platform === 'darwin') profiles.push(...listProfiles());
+    if (process.platform === 'linux') profiles.push(...firefoxCookie.listProfiles());
     return { profiles };
   },
 
   async getCookie(params) {
-    const cookie = await getOverleafCookie(params.profile);
+    const cookie = params.browser === 'Firefox'
+      ? await firefoxCookie.getOverleafCookie(params.profile)
+      : await getOverleafCookie(params.profile);
     return { cookie };
   },
 
@@ -138,20 +156,12 @@ const handlers = {
     fs.mkdirSync(dir, { recursive: true });
     const tmpPath = require('path').join(dir, 'overleaf_' + (fileName || 'download'));
 
+    const response = await getDownloadResponse(url, cookie);
     await new Promise((resolve, reject) => {
-      const parsed = new URL(url);
-      const httpModule = parsed.protocol === 'http:' ? require('http') : require('https');
-      httpModule.get({
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'http:' ? 80 : 443),
-        path: parsed.pathname + parsed.search,
-        headers: { 'Cookie': cookie },
-      }, (res) => {
-        const ws = fs.createWriteStream(tmpPath);
-        res.pipe(ws);
-        ws.on('finish', () => { ws.close(); resolve(); });
-        ws.on('error', reject);
-      }).on('error', reject);
+      const ws = fs.createWriteStream(tmpPath);
+      response.pipe(ws);
+      ws.on('finish', () => { ws.close(); resolve(); });
+      ws.on('error', reject);
     });
 
     return { path: tmpPath };
@@ -170,32 +180,15 @@ const handlers = {
     const fs = require('fs');
     fs.mkdirSync(dir, { recursive: true });
     const tmpPath = require('path').join(dir, 'overleaf_' + (fileName || fileId));
+    let response = await getDownloadResponse(url, cookie);
+    if (response.statusCode === 302 && response.headers.location) {
+      response.resume();
+      response = await getDownloadResponse(new URL(response.headers.location, url), cookie);
+    }
     await new Promise((resolve, reject) => {
-      const parsed = new URL(url);
-      const httpModule = parsed.protocol === 'http:' ? require('http') : require('https');
-      httpModule.get({
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'http:' ? 80 : 443),
-        path: parsed.pathname,
-        headers: { 'Cookie': cookie },
-      }, (res) => {
-        if (res.statusCode === 302 && res.headers.location) {
-          // Follow redirect
-          const redirectParsed = new URL(res.headers.location);
-          const redirectModule = redirectParsed.protocol === 'http:' ? require('http') : require('https');
-          redirectModule.get(res.headers.location, { headers: { 'Cookie': cookie } }, (res2) => {
-            const ws = fs.createWriteStream(tmpPath);
-            res2.pipe(ws);
-            ws.on('finish', () => { ws.close(); resolve(); });
-            ws.on('error', reject);
-          }).on('error', reject);
-        } else {
-          const ws = fs.createWriteStream(tmpPath);
-          res.pipe(ws);
-          ws.on('finish', () => { ws.close(); resolve(); });
-          ws.on('error', reject);
-        }
-      }).on('error', reject);
+      response.pipe(fs.createWriteStream(tmpPath))
+        .on('finish', resolve)
+        .on('error', reject);
     });
 
     return { path: tmpPath };

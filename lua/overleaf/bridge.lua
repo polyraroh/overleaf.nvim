@@ -20,9 +20,9 @@ function M.start(callback)
   local node = config.get().node_path
 
   -- Pass base_url to bridge as OVERLEAF_URL environment variable
-  local env = nil
+  local env = { OVERLEAF_ALLOW_INSECURE_HTTP = config.get().allow_insecure_http and '1' or '0' }
   local base_url = config.get().base_url
-  if base_url and base_url ~= 'https://www.overleaf.com' then env = { OVERLEAF_URL = base_url } end
+  if base_url and base_url ~= 'https://www.overleaf.com' then env.OVERLEAF_URL = base_url end
 
   M._job_id = vim.fn.jobstart({ node, script }, {
     env = env,

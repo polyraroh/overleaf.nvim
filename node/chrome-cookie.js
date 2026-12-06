@@ -60,7 +60,7 @@ function listProfiles() {
       // Use directory name as fallback
     }
 
-    profiles.push({ dir: entry.name, name: displayName, email });
+    profiles.push({ browser: 'Chrome', dir: entry.name, name: displayName, email });
   }
 
   return profiles;
@@ -122,10 +122,12 @@ async function getOverleafCookie(profileDir) {
 
   const key = getEncryptionKey();
 
-  const tmpDb = path.join(os.tmpdir(), 'overleaf_chrome_cookies_' + process.pid + '.db');
-  fs.copyFileSync(cookiesDb, tmpDb);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'overleaf-chrome-cookies-'));
+  const tmpDb = path.join(tmpDir, 'Cookies');
 
   try {
+    fs.copyFileSync(cookiesDb, tmpDb, fs.constants.COPYFILE_EXCL);
+    fs.chmodSync(tmpDb, 0o600);
     // Extract domain from OVERLEAF_URL for self-hosted instances
     let cookieDomain = 'overleaf.com';
     if (process.env.OVERLEAF_URL) {
@@ -158,7 +160,7 @@ async function getOverleafCookie(profileDir) {
 
     return `${name}=${value}`;
   } finally {
-    try { fs.unlinkSync(tmpDb); } catch (e) { /* ignore */ }
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   }
 }
 
