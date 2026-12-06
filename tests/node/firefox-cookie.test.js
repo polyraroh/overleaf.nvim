@@ -6,7 +6,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { parseProfilesIni, readCookieFromDatabase } = require('../../node/firefox-cookie');
+const {
+  cleanupStaleSnapshots,
+  parseProfilesIni,
+  readCookieFromDatabase,
+} = require('../../node/firefox-cookie');
 
 let sqliteAvailable = true;
 try {
@@ -35,6 +39,35 @@ test('parses Firefox profile sections and ignores install metadata', () => {
       name: 'external',
     },
   ]);
+});
+
+test('removes orphaned snapshots but preserves active and recent directories', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'overleaf-firefox-cleanup-test-'));
+  const staleDir = path.join(tempRoot, 'overleaf-firefox-cookies-stale');
+  const activeDir = path.join(tempRoot, 'overleaf-firefox-cookies-active');
+  const oldLegacyDir = path.join(tempRoot, 'overleaf-firefox-cookies-legacy-old');
+  const recentLegacyDir = path.join(tempRoot, 'overleaf-firefox-cookies-legacy-recent');
+  const unrelatedDir = path.join(tempRoot, 'unrelated-temp-dir');
+
+  try {
+    for (const dir of [staleDir, activeDir, oldLegacyDir, recentLegacyDir, unrelatedDir]) {
+      fs.mkdirSync(dir);
+    }
+    fs.writeFileSync(path.join(staleDir, '.owner-pid'), '2147483647\n');
+    fs.writeFileSync(path.join(activeDir, '.owner-pid'), `${process.pid}\n`);
+    const oldTime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    fs.utimesSync(oldLegacyDir, oldTime, oldTime);
+
+    cleanupStaleSnapshots(tempRoot);
+
+    assert.equal(fs.existsSync(staleDir), false);
+    assert.equal(fs.existsSync(activeDir), true);
+    assert.equal(fs.existsSync(oldLegacyDir), false);
+    assert.equal(fs.existsSync(recentLegacyDir), true);
+    assert.equal(fs.existsSync(unrelatedDir), true);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test('reads only a current cookie belonging to the configured Overleaf host', { skip: !sqliteAvailable }, () => {
