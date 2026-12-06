@@ -39,7 +39,7 @@ test('follows PDF redirects without forwarding cookies and saves the response bo
   process.env.OVERLEAF_URL = `http://127.0.0.1:${primary.address().port}`;
   try {
     const savedPath = await downloadToFile({
-      url: `${process.env.OVERLEAF_URL}/compiled.pdf`,
+      url: '/compiled.pdf',
       cookie: 'private-test-cookie',
       fileName: 'project.pdf',
       outputDir,

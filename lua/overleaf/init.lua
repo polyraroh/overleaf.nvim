@@ -1036,7 +1036,7 @@ function M._open_pdf(output_files)
 
   bridge.request('downloadUrl', {
     cookie = config.get().cookie,
-    url = config.get().base_url .. pdf_file.url,
+    url = pdf_file.url,
     fileName = (M._state.project_name or 'output') .. '.pdf',
     outputDir = config.get().pdf_dir,
   }, function(err, result)

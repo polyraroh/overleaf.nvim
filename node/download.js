@@ -33,11 +33,11 @@ async function getDownloadResponse(url, cookie, redirects = 0) {
   return response;
 }
 
-async function downloadToFile({ url, cookie, outputDir, fileName }) {
+async function downloadToFile({ url, cookie, outputDir, fileName, baseUrl = process.env.OVERLEAF_URL || 'https://www.overleaf.com' }) {
   const dir = outputDir || require('os').tmpdir();
   fs.mkdirSync(dir, { recursive: true });
   const targetPath = path.join(dir, 'overleaf_' + fileName);
-  const response = await getDownloadResponse(url, cookie);
+  const response = await getDownloadResponse(new URL(url, baseUrl), cookie);
 
   try {
     await pipeline(response, fs.createWriteStream(targetPath));
