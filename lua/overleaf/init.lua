@@ -1015,7 +1015,7 @@ function M.compile()
     if result.status == 'success' then
       config.log('info', 'Compile succeeded')
       -- Auto-download and open PDF
-      M._open_pdf(result.outputFiles or {})
+      M._open_pdf(result.outputFiles or {}, result)
     else
       config.log('warn', 'Compile status: %s', result.status)
     end
@@ -1024,7 +1024,7 @@ function M.compile()
   end)
 end
 
-function M._open_pdf(output_files)
+function M._open_pdf(output_files, compile_result)
   local pdf_file = nil
   for _, f in ipairs(output_files) do
     if f.path == 'output.pdf' then
@@ -1033,10 +1033,14 @@ function M._open_pdf(output_files)
     end
   end
   if not pdf_file or not pdf_file.url then return end
+  compile_result = compile_result or {}
 
   bridge.request('downloadUrl', {
     cookie = config.get().cookie,
     url = pdf_file.url,
+    pdfDownloadDomain = compile_result.pdfDownloadDomain,
+    compileGroup = compile_result.compileGroup,
+    clsiServerId = compile_result.clsiServerId,
     fileName = (M._state.project_name or 'output') .. '.pdf',
     outputDir = config.get().pdf_dir,
   }, function(err, result)

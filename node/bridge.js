@@ -131,11 +131,26 @@ const handlers = {
       log = logRes.body;
     }
 
-    return { status: parsed.status, outputFiles: parsed.outputFiles || [], log };
+    return {
+      status: parsed.status,
+      outputFiles: parsed.outputFiles || [],
+      pdfDownloadDomain: parsed.pdfDownloadDomain,
+      compileGroup: parsed.compileGroup,
+      clsiServerId: parsed.clsiServerId,
+      log,
+    };
   },
 
   async downloadUrl(params) {
-    const { cookie, url, fileName, outputDir } = params;
+    const {
+      cookie,
+      url,
+      fileName,
+      outputDir,
+      pdfDownloadDomain,
+      compileGroup,
+      clsiServerId,
+    } = params;
     if (!cookie || !url) {
       throw { code: 'MISSING_PARAM', message: 'cookie and url are required' };
     }
@@ -145,6 +160,9 @@ const handlers = {
       cookie,
       fileName: fileName || 'download',
       outputDir,
+      pdfDownloadDomain,
+      compileGroup,
+      clsiServerId,
     });
     return { path: savedPath };
   },

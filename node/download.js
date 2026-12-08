@@ -8,6 +8,17 @@ const { cookieForUrl, validateRequestUrl } = require('./security');
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 5;
 
+function buildOutputUrl({ url, baseUrl, pdfDownloadDomain, compileGroup, clsiServerId }) {
+  const isRelative = !/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith('//');
+  const resolvedUrl = pdfDownloadDomain && isRelative
+    ? new URL(`${pdfDownloadDomain.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`)
+    : new URL(url, baseUrl);
+
+  if (compileGroup) resolvedUrl.searchParams.set('compileGroup', compileGroup);
+  if (clsiServerId) resolvedUrl.searchParams.set('clsiserverid', clsiServerId);
+  return resolvedUrl;
+}
+
 async function getDownloadResponse(url, cookie, redirects = 0) {
   const parsed = validateRequestUrl(url);
   const requestCookie = cookieForUrl(parsed, cookie);
@@ -33,11 +44,26 @@ async function getDownloadResponse(url, cookie, redirects = 0) {
   return response;
 }
 
-async function downloadToFile({ url, cookie, outputDir, fileName, baseUrl = process.env.OVERLEAF_URL || 'https://www.overleaf.com' }) {
+async function downloadToFile({
+  url,
+  cookie,
+  outputDir,
+  fileName,
+  baseUrl = process.env.OVERLEAF_URL || 'https://www.overleaf.com',
+  pdfDownloadDomain,
+  compileGroup,
+  clsiServerId,
+}) {
   const dir = outputDir || require('os').tmpdir();
   fs.mkdirSync(dir, { recursive: true });
   const targetPath = path.join(dir, 'overleaf_' + fileName);
-  const response = await getDownloadResponse(new URL(url, baseUrl), cookie);
+  const response = await getDownloadResponse(buildOutputUrl({
+    url,
+    baseUrl,
+    pdfDownloadDomain,
+    compileGroup,
+    clsiServerId,
+  }), cookie);
 
   try {
     await pipeline(response, fs.createWriteStream(targetPath));
@@ -49,4 +75,4 @@ async function downloadToFile({ url, cookie, outputDir, fileName, baseUrl = proc
   return targetPath;
 }
 
-module.exports = { downloadToFile, getDownloadResponse };
+module.exports = { buildOutputUrl, downloadToFile, getDownloadResponse };

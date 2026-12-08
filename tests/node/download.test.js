@@ -6,7 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { downloadToFile } = require('../../node/download');
+const { buildOutputUrl, downloadToFile } = require('../../node/download');
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -15,6 +15,21 @@ function listen(server) {
 function close(server) {
   return new Promise((resolve) => server.close(resolve));
 }
+
+test('builds the compile-host PDF URL with its zone prefix and routing parameters', () => {
+  const url = buildOutputUrl({
+    url: '/project/project-id/user/user-id/build/build-id/output/output.pdf',
+    baseUrl: 'https://www.overleaf.com',
+    pdfDownloadDomain: 'https://compiles.overleaf.com/zone/b',
+    compileGroup: 'standard',
+    clsiServerId: 'server-1',
+  });
+
+  assert.equal(url.origin, 'https://compiles.overleaf.com');
+  assert.equal(url.pathname, '/zone/b/project/project-id/user/user-id/build/build-id/output/output.pdf');
+  assert.equal(url.searchParams.get('compileGroup'), 'standard');
+  assert.equal(url.searchParams.get('clsiserverid'), 'server-1');
+});
 
 test('follows PDF redirects without forwarding cookies and saves the response body', async () => {
   let primaryCookie;
