@@ -74,7 +74,7 @@ test('does not save an HTTP error response as a downloaded file', async () => {
         fileName: 'project.pdf',
         outputDir,
       }),
-      /Download failed with status 502/
+      /Download failed with status 502 at http:\/\/127\.0\.0\.1:\d+\/compiled\.pdf/
     );
     assert.deepEqual(fs.readdirSync(outputDir), []);
   } finally {

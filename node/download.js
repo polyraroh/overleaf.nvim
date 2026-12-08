@@ -27,7 +27,7 @@ async function getDownloadResponse(url, cookie, redirects = 0) {
 
   if (response.statusCode < 200 || response.statusCode >= 300) {
     response.resume();
-    throw new Error(`Download failed with status ${response.statusCode}`);
+    throw new Error(`Download failed with status ${response.statusCode} at ${parsed.origin}${parsed.pathname}`);
   }
 
   return response;
